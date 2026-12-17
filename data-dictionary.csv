@@ -1,0 +1,6 @@
+field,example,meaning_or_unit
+ticket_id,TICKET-0001,Synthetic identifier; preserve as text
+subject,Service issue,Subject; fictional practice value
+priority,high,Priority; fictional practice value
+status,closed,Status; fictional practice value
+assignee,Agent A,Assignee; fictional practice value
