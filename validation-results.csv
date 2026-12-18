@@ -1,4 +1,0 @@
-test_id,test_case,expected,observed,pass_fail,evidence
-T01,Normal input: status=open and priority sort ascending,"5 open tickets ordered by priority: high (T-0017, T-0023), medium (T-0011, T-0014), low (T-0022)","5 open tickets returned in priority order: T-0017, T-0023, T-0011, T-0014, T-0022",PASS,"Automated logic test verifies filtering, priority order and source immutability; dashboard displays matching count and rows."
-T02,Missing or empty input: empty array,0 records; no crash; empty result,Empty array returned; dashboard empty-state message is rendered when filters match no rows,PASS,Automated test: empty input returns [] (src/dashboardLogic.test.js).
-T03,Constraint violation: unsupported status filter,0 records; unsupported status must not be silently changed,0 records returned for status=unknown,PASS,Automated test: unknown status produces zero matches (src/dashboardLogic.test.js).
