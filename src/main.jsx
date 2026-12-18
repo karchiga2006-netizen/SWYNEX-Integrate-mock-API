@@ -2,22 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/);
-  const headers = lines[0].replace(/^\uFEFF/, "").split(",").map(h => h.trim());
-
-  return lines.slice(1).filter(line => line.trim() !== "").map(line => {
-    const values = line.split(",");
-    const ticket = {};
-
-    headers.forEach((header, index) => {
-      ticket[header] = (values[index] || "").trim();
-    });
-
-    return ticket;
-  });
-}
-
 function App() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,27 +15,33 @@ function App() {
   const [sortOrder, setSortOrder] = useState("asc");
 
   useEffect(() => {
-    fetch("/practice-data.csv")
-      .then(response => {
-        if (!response.ok) {
-          throw new Error("CSV file not found");
-        }
-        return response.text();
-      })
-      .then(data => {
-        const parsedData = parseCSV(data);
-        setTickets(parsedData);
-        setLoading(false);
-      })
-      .catch(() => {
-        setError("Unable to load CSV file. Check public folder.");
-        setLoading(false);
-      });
-  }, []);
+    async function fetchTickets() {
+      try {
+        setLoading(true);
+        setError("");
 
-  const statuses = [...new Set(tickets.map(t => t.status))];
-  const priorities = [...new Set(tickets.map(t => t.priority))];
-  const assignees = [...new Set(tickets.map(t => t.assignee))];
+        const response = await fetch("http://localhost:3001/tickets");
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch tickets from API.");
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid API response format.");
+        }
+
+        setTickets(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchTickets();
+  }, []);
 
   const filteredTickets = useMemo(() => {
     let result = [...tickets];
@@ -59,31 +49,33 @@ function App() {
     if (search.trim()) {
       const term = search.toLowerCase();
 
-      result = result.filter(ticket =>
-        ticket.ticket_id.toLowerCase().includes(term) ||
-        ticket.subject.toLowerCase().includes(term) ||
-        ticket.assignee.toLowerCase().includes(term)
+      result = result.filter(
+        (ticket) =>
+          ticket.ticket_id.toLowerCase().includes(term) ||
+          ticket.subject.toLowerCase().includes(term) ||
+          ticket.assignee.toLowerCase().includes(term)
       );
     }
 
     if (status !== "All") {
-      result = result.filter(ticket => ticket.status === status);
+      result = result.filter((ticket) => ticket.status === status);
     }
 
     if (priority !== "All") {
-      result = result.filter(ticket => ticket.priority === priority);
+      result = result.filter((ticket) => ticket.priority === priority);
     }
 
     if (assignee !== "All") {
-      result = result.filter(ticket => ticket.assignee === assignee);
+      result = result.filter((ticket) => ticket.assignee === assignee);
     }
 
     result.sort((a, b) => {
-      const comparison = a[sortBy].localeCompare(
-        b[sortBy],
-        undefined,
-        { numeric: true }
-      );
+      const first = String(a[sortBy]).toLowerCase();
+      const second = String(b[sortBy]).toLowerCase();
+
+      const comparison = first.localeCompare(second, undefined, {
+        numeric: true,
+      });
 
       return sortOrder === "asc" ? comparison : -comparison;
     });
@@ -91,10 +83,10 @@ function App() {
     return result;
   }, [tickets, search, status, priority, assignee, sortBy, sortOrder]);
 
-  const openCount = tickets.filter(t => t.status === "open").length;
-  const pendingCount = tickets.filter(t => t.status === "pending").length;
-  const closedCount = tickets.filter(t => t.status === "closed").length;
-  const criticalCount = tickets.filter(t => t.priority === "critical").length;
+  const openCount = tickets.filter((t) => t.status === "open").length;
+  const pendingCount = tickets.filter((t) => t.status === "pending").length;
+  const closedCount = tickets.filter((t) => t.status === "closed").length;
+  const highCount = tickets.filter((t) => t.priority === "high").length;
 
   function resetFilters() {
     setSearch("");
@@ -115,11 +107,31 @@ function App() {
   }
 
   if (loading) {
-    return <div className="page">Loading tickets...</div>;
+    return (
+      <div className="page">
+        <h2>Loading tickets...</h2>
+        <p>Please wait while data is fetched from the API.</p>
+      </div>
+    );
   }
 
   if (error) {
-    return <div className="page">{error}</div>;
+    return (
+      <div className="page">
+        <h2>Unable to Load Tickets</h2>
+        <p>{error}</p>
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </div>
+    );
+  }
+
+  if (tickets.length === 0) {
+    return (
+      <div className="page">
+        <h2>No Tickets Available</h2>
+        <p>The API returned an empty ticket list.</p>
+      </div>
+    );
   }
 
   return (
@@ -135,7 +147,7 @@ function App() {
 
         <div className="live-badge">
           <span className="live-dot"></span>
-          Dashboard Active
+          API Connected
         </div>
       </header>
 
@@ -154,21 +166,21 @@ function App() {
           </div>
 
           <div className="stat-card">
-            <span className="stat-label">Pending</span>
+            <span className="stat-label">Pending Tickets</span>
             <h2>{pendingCount}</h2>
-            <p>Awaiting action</p>
+            <p>Currently pending</p>
           </div>
 
           <div className="stat-card">
-            <span className="stat-label">Closed</span>
+            <span className="stat-label">Closed Tickets</span>
             <h2>{closedCount}</h2>
-            <p>Completed tickets</p>
+            <p>Successfully completed</p>
           </div>
 
           <div className="stat-card">
-            <span className="stat-label">Critical Priority</span>
-            <h2>{criticalCount}</h2>
-            <p>Needs urgent attention</p>
+            <span className="stat-label">High Priority</span>
+            <h2>{highCount}</h2>
+            <p>Needs attention</p>
           </div>
         </section>
 
@@ -191,20 +203,17 @@ function App() {
                 type="text"
                 placeholder="Search ID, subject or assignee..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
             <div className="control-group">
               <label>Status</label>
-              <select
-                value={status}
-                onChange={e => setStatus(e.target.value)}
-              >
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="All">All Status</option>
-                {statuses.map(item => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
+                <option value="open">Open</option>
+                <option value="pending">Pending</option>
+                <option value="closed">Closed</option>
               </select>
             </div>
 
@@ -212,12 +221,12 @@ function App() {
               <label>Priority</label>
               <select
                 value={priority}
-                onChange={e => setPriority(e.target.value)}
+                onChange={(e) => setPriority(e.target.value)}
               >
                 <option value="All">All Priorities</option>
-                {priorities.map(item => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
               </select>
             </div>
 
@@ -225,12 +234,11 @@ function App() {
               <label>Assignee</label>
               <select
                 value={assignee}
-                onChange={e => setAssignee(e.target.value)}
+                onChange={(e) => setAssignee(e.target.value)}
               >
                 <option value="All">All Assignees</option>
-                {assignees.map(item => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
+                <option value="Agent A">Agent A</option>
+                <option value="Agent B">Agent B</option>
               </select>
             </div>
           </div>
@@ -262,7 +270,7 @@ function App() {
 
               <tbody>
                 {filteredTickets.length > 0 ? (
-                  filteredTickets.map(ticket => (
+                  filteredTickets.map((ticket) => (
                     <tr key={ticket.ticket_id}>
                       <td className="ticket-id">{ticket.ticket_id}</td>
                       <td>{ticket.subject}</td>
@@ -297,7 +305,7 @@ function App() {
 
         <footer className="footer">
           <span>Support Ticket Dashboard</span>
-          <span>Built with React State & Hooks</span>
+          <span>React + Mock API</span>
         </footer>
       </main>
     </div>

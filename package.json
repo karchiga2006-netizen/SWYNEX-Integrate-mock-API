@@ -1,18 +1,21 @@
 {
-  "name": "task-02-stateful-support-dashboard",
+  "name": "swynex-integrate-mock-api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "api": "json-server --watch mock-input.json --port 3001",
     "build": "vite build",
     "test": "node --test"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "latest",
-    "vite": "latest",
     "react": "latest",
     "react-dom": "latest"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "json-server": "latest"
+  }
 }
